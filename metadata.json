@@ -1,0 +1,6 @@
+{
+  "name": "E-Commerce Product Hub",
+  "description": "A high-performance multi-category product catalog with search, filters, sorting, quick view, comparison, shopping cart, and wishlist saved in localStorage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
