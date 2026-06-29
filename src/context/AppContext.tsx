@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Product, CartItem, ToastNotification } from '../types';
+import { Product, CartItem, ToastNotification, Order, PaymentDetails } from '../types';
 import { INITIAL_PRODUCTS } from '../data';
+import { safeStorage } from '../utils/safeStorage';
 
 interface AppContextType {
   // Products & Active List
@@ -13,14 +14,21 @@ interface AppContextType {
   compareList: Product[];
   recentlyViewed: Product[];
   darkMode: boolean;
+  orders: Order[];
+  currency: 'USD' | 'BDT';
+  setCurrency: (value: 'USD' | 'BDT') => void;
   
   // UI Triggers
   activeQuickView: Product | null;
   showCart: boolean;
   showWishlist: boolean;
   showCompare: boolean;
+  showAdmin: boolean;
+  setShowAdmin: (value: boolean) => void;
   checkoutStep: 'cart' | 'payment';
   setCheckoutStep: (step: 'cart' | 'payment') => void;
+  lastPlacedOrder: Order | null;
+  setLastPlacedOrder: (order: Order | null) => void;
   
   // Filter States
   searchQuery: string;
@@ -48,9 +56,15 @@ interface AppContextType {
   clearCompare: () => void;
   
   addToRecentlyViewed: (product: Product) => void;
+  formatPrice: (usdAmount: number) => string;
   setDarkMode: (value: boolean) => void;
   addToast: (message: string, type?: ToastNotification['type']) => void;
   removeToast: (id: string) => void;
+  
+  // Orders Actions
+  placeOrder: (paymentMethod: Order['paymentMethod'], paymentDetails: Order['paymentDetails'], totalAmount: number) => void;
+  updateOrderStatus: (orderId: string, status: Order['status']) => void;
+  deleteOrder: (orderId: string) => void;
   
   // Setters for UI & Filters
   setActiveQuickView: (product: Product | null) => void;
@@ -79,36 +93,91 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Load from local storage
   const [cart, setCart] = useState<CartItem[]>(() => {
-    const saved = localStorage.getItem('hub_cart');
+    const saved = safeStorage.getItem('hub_cart');
     return saved ? JSON.parse(saved) : [];
   });
 
   const [wishlist, setWishlist] = useState<Product[]>(() => {
-    const saved = localStorage.getItem('hub_wishlist');
+    const saved = safeStorage.getItem('hub_wishlist');
     return saved ? JSON.parse(saved) : [];
   });
 
   const [compareList, setCompareList] = useState<Product[]>(() => {
-    const saved = localStorage.getItem('hub_compare');
+    const saved = safeStorage.getItem('hub_compare');
     return saved ? JSON.parse(saved) : [];
   });
 
   const [recentlyViewed, setRecentlyViewed] = useState<Product[]>(() => {
-    const saved = localStorage.getItem('hub_recent');
+    const saved = safeStorage.getItem('hub_recent');
     return saved ? JSON.parse(saved) : [];
   });
 
+  const [orders, setOrders] = useState<Order[]>(() => {
+    const saved = safeStorage.getItem('hub_orders');
+    if (saved) return JSON.parse(saved);
+    const defaultOrders: Order[] = [
+      {
+        id: "ORD-9842",
+        items: [
+          {
+            product: INITIAL_PRODUCTS[0],
+            quantity: 1
+          }
+        ],
+        paymentMethod: 'bkash',
+        paymentDetails: {
+          senderNumber: '01712345678',
+          trxId: 'BKX9034LMA'
+        },
+        totalAmount: INITIAL_PRODUCTS[0] ? INITIAL_PRODUCTS[0].price * (1 - INITIAL_PRODUCTS[0].discountPercentage / 100) + 15 : 120,
+        status: 'pending',
+        date: new Date(Date.now() - 3600000 * 2).toISOString()
+      },
+      {
+        id: "ORD-9751",
+        items: [
+          {
+            product: INITIAL_PRODUCTS[1] || INITIAL_PRODUCTS[0],
+            quantity: 1
+          }
+        ],
+        paymentMethod: 'nagad',
+        paymentDetails: {
+          senderNumber: '01987654321',
+          trxId: 'NGD7829XQW'
+        },
+        totalAmount: INITIAL_PRODUCTS[1] ? INITIAL_PRODUCTS[1].price * (1 - INITIAL_PRODUCTS[1].discountPercentage / 100) : 103.99,
+        status: 'accepted',
+        date: new Date(Date.now() - 3600000 * 24).toISOString()
+      }
+    ];
+    return defaultOrders;
+  });
+
   const [darkMode, setDarkModeState] = useState<boolean>(() => {
-    const saved = localStorage.getItem('hub_darkmode');
+    const saved = safeStorage.getItem('hub_darkmode');
     return saved ? JSON.parse(saved) === true : false;
   });
+
+  const [currency, setCurrencyState] = useState<'USD' | 'BDT'>(() => {
+    const saved = safeStorage.getItem('hub_currency');
+    return (saved === 'BDT' || saved === 'USD') ? saved : 'BDT';
+  });
+
+  const setCurrency = (val: 'USD' | 'BDT') => {
+    setCurrencyState(val);
+    safeStorage.setItem('hub_currency', val);
+    addToast(`Currency switched to ${val === 'BDT' ? '৳ BDT (টাকা)' : '$ USD (Dollar)'}`, 'success');
+  };
 
   // UI state
   const [activeQuickView, setActiveQuickView] = useState<Product | null>(null);
   const [showCart, setShowCart] = useState(false);
   const [showWishlist, setShowWishlist] = useState(false);
   const [showCompare, setShowCompare] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState<'cart' | 'payment'>('cart');
+  const [lastPlacedOrder, setLastPlacedOrder] = useState<Order | null>(null);
   const [toasts, setToasts] = useState<ToastNotification[]>([]);
 
   // Filter state
@@ -124,23 +193,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Sync state to LocalStorage
   useEffect(() => {
-    localStorage.setItem('hub_cart', JSON.stringify(cart));
+    safeStorage.setItem('hub_cart', JSON.stringify(cart));
   }, [cart]);
 
   useEffect(() => {
-    localStorage.setItem('hub_wishlist', JSON.stringify(wishlist));
+    safeStorage.setItem('hub_wishlist', JSON.stringify(wishlist));
   }, [wishlist]);
 
   useEffect(() => {
-    localStorage.setItem('hub_compare', JSON.stringify(compareList));
+    safeStorage.setItem('hub_compare', JSON.stringify(compareList));
   }, [compareList]);
 
   useEffect(() => {
-    localStorage.setItem('hub_recent', JSON.stringify(recentlyViewed));
+    safeStorage.setItem('hub_recent', JSON.stringify(recentlyViewed));
   }, [recentlyViewed]);
 
   useEffect(() => {
-    localStorage.setItem('hub_darkmode', JSON.stringify(darkMode));
+    safeStorage.setItem('hub_orders', JSON.stringify(orders));
+  }, [orders]);
+
+  useEffect(() => {
+    safeStorage.setItem('hub_darkmode', JSON.stringify(darkMode));
     if (darkMode) {
       document.documentElement.classList.add('dark');
     } else {
@@ -208,6 +281,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const clearCart = () => {
     setCart([]);
     addToast('Cart cleared.', 'info');
+  };
+
+  const placeOrder = (paymentMethod: Order['paymentMethod'], paymentDetails: Order['paymentDetails'], totalAmount: number) => {
+    const newOrder: Order = {
+      id: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+      items: [...cart],
+      paymentMethod,
+      paymentDetails,
+      totalAmount,
+      status: 'pending',
+      date: new Date().toISOString()
+    };
+    setOrders((prev) => [newOrder, ...prev]);
+    setLastPlacedOrder(newOrder);
+  };
+
+  const updateOrderStatus = (orderId: string, status: Order['status']) => {
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId ? { ...order, status } : order
+      )
+    );
+    addToast(`Order ${orderId} has been ${status}!`, status === 'accepted' ? 'success' : 'warning');
+  };
+
+  const deleteOrder = (orderId: string) => {
+    setOrders((prev) => prev.filter((order) => order.id !== orderId));
+    addToast(`Order ${orderId} has been deleted.`, 'info');
   };
 
   // Wishlist operations
@@ -347,6 +448,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return result;
   };
 
+  const formatPrice = (usdAmount: number): string => {
+    if (currency === 'BDT') {
+      const bdtAmount = Math.round(usdAmount * 120);
+      return `৳${bdtAmount.toLocaleString()}`;
+    }
+    return `$${usdAmount.toFixed(2)}`;
+  };
+
   const filteredProducts = getFilteredProducts();
 
   return (
@@ -359,12 +468,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         compareList,
         recentlyViewed,
         darkMode,
+        orders,
+        currency,
+        setCurrency,
+        placeOrder,
+        updateOrderStatus,
+        deleteOrder,
         activeQuickView,
         showCart,
         showWishlist,
         showCompare,
+        showAdmin,
+        setShowAdmin,
         checkoutStep,
         setCheckoutStep,
+        lastPlacedOrder,
+        setLastPlacedOrder,
         searchQuery,
         selectedCategory,
         priceRange,
@@ -385,6 +504,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isInCompare,
         clearCompare,
         addToRecentlyViewed,
+        formatPrice,
         setDarkMode,
         addToast,
         removeToast,

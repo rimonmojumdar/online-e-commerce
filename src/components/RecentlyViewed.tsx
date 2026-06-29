@@ -4,7 +4,7 @@ import { Clock, Eye } from 'lucide-react';
 import { motion } from 'motion/react';
 
 export const RecentlyViewed: React.FC = () => {
-  const { recentlyViewed, setActiveQuickView } = useApp();
+  const { recentlyViewed, setActiveQuickView, formatPrice } = useApp();
 
   if (recentlyViewed.length === 0) return null;
 
@@ -48,7 +48,7 @@ export const RecentlyViewed: React.FC = () => {
                   {product.name}
                 </h4>
                 <p className="text-xs font-black text-zinc-950 dark:text-white mt-0.5">
-                  ${discountedPrice.toFixed(2)}
+                  {formatPrice(discountedPrice)}
                 </p>
               </div>
             </motion.div>

@@ -14,6 +14,8 @@ export const CartDrawer: React.FC = () => {
     addToast,
     checkoutStep,
     setCheckoutStep,
+    placeOrder,
+    formatPrice,
   } = useApp();
 
   const [couponCode, setCouponCode] = useState('');
@@ -47,12 +49,49 @@ export const CartDrawer: React.FC = () => {
   // Promo Code Handler
   const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
-    if (couponCode.toUpperCase().trim() === 'TREND20') {
-      setDiscountPercent(20);
+    const code = couponCode.toUpperCase().trim();
+    const couponMap: Record<string, number> = {
+      'SAVE10': 10,
+      'EID15': 15,
+      'TREND20': 20,
+      'LUCKY30': 30,
+      'SCRATCH25': 25,
+      'GET5': 5,
+      'MEGA60': 60,
+      'FREE_SHIP': 0
+    };
+
+    if (code in couponMap) {
+      setDiscountPercent(couponMap[code]);
       setCouponApplied(true);
-      addToast('Promo coupon "TREND20" applied! 20% extra discount.', 'success');
+      if (code === 'FREE_SHIP') {
+        addToast('Promo coupon "FREE_SHIP" applied! Free shipping on this order.', 'success');
+      } else {
+        addToast(`Promo coupon "${code}" applied! ${couponMap[code]}% extra discount.`, 'success');
+      }
     } else {
       addToast('Invalid promo coupon code.', 'error');
+    }
+  };
+
+  const handleQuickApplyCoupon = (code: string) => {
+    setCouponCode(code);
+    const couponMap: Record<string, number> = {
+      'SAVE10': 10,
+      'EID15': 15,
+      'TREND20': 20,
+      'LUCKY30': 30,
+      'SCRATCH25': 25,
+      'GET5': 5,
+      'MEGA60': 60,
+      'FREE_SHIP': 0
+    };
+    setDiscountPercent(couponMap[code]);
+    setCouponApplied(true);
+    if (code === 'FREE_SHIP') {
+      addToast(`Promo coupon "${code}" applied! Free shipping on this order.`, 'success');
+    } else {
+      addToast(`Promo coupon "${code}" applied! ${couponMap[code]}% extra discount.`, 'success');
     }
   };
 
@@ -64,7 +103,8 @@ export const CartDrawer: React.FC = () => {
   };
 
   const shippingThreshold = 150;
-  const shippingFee = subtotal > shippingThreshold || subtotal === 0 ? 0 : 15.0;
+  const isFreeShipCoupon = couponApplied && couponCode.toUpperCase().trim() === 'FREE_SHIP';
+  const shippingFee = isFreeShipCoupon || subtotal > shippingThreshold || subtotal === 0 ? 0 : 15.0;
   const couponDiscount = subtotal * (discountPercent / 100);
   const finalTotal = subtotal - couponDiscount + shippingFee;
 
@@ -167,8 +207,21 @@ export const CartDrawer: React.FC = () => {
     addToast(`Verifying your ${paymentMethod.toUpperCase()} payment of ৳${Math.round(finalTotal * 120).toLocaleString()} BDT...`, 'info');
 
     setTimeout(() => {
+      // Place order in local state context
+      placeOrder(
+        paymentMethod,
+        {
+          senderNumber: paymentMethod !== 'bank' ? senderNumber : undefined,
+          trxId: paymentMethod !== 'bank' ? trxId : undefined,
+          depositorName: paymentMethod === 'bank' ? depositorName : undefined,
+          bankName: paymentMethod === 'bank' ? bankName : undefined,
+          accountNumber: paymentMethod === 'bank' ? accountNumber : undefined,
+        },
+        finalTotal
+      );
+
       setIsProcessing(false);
-      addToast('Order Placed Successfully! Thank you for shopping with TrendSphere 🎉', 'success');
+      addToast('Order Placed Successfully! Your payment is pending review. 🎉', 'success');
       addToast('A confirmation email has been sent to rimonmajumder67@gmail.com', 'success');
       clearCart();
       setCheckoutStep('cart');
@@ -486,10 +539,10 @@ export const CartDrawer: React.FC = () => {
                             {item.product.name}
                           </h4>
                           <p className="text-xs text-indigo-600 dark:text-indigo-400 font-extrabold mt-0.5">
-                            ${itemPrice.toFixed(2)}{' '}
+                            {formatPrice(itemPrice)}{' '}
                             {item.product.discountPercentage > 0 && (
                               <span className="text-4xs font-normal text-gray-400 line-through">
-                                ${item.product.price.toFixed(2)}
+                                {formatPrice(item.product.price)}
                               </span>
                             )}
                           </p>
@@ -538,41 +591,66 @@ export const CartDrawer: React.FC = () => {
               <div className="p-6 border-t border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-4">
                 {/* Coupon input form */}
                 {checkoutStep === 'cart' && (
-                  <>
+                  <div className="space-y-2">
                     {!couponApplied ? (
-                      <form onSubmit={handleApplyCoupon} className="flex gap-2">
-                        <div className="relative flex-1">
-                          <Gift className="absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
-                          <input
-                            type="text"
-                            value={couponCode}
-                            onChange={(e) => setCouponCode(e.target.value)}
-                            placeholder="Promo Coupon (TREND20)"
-                            className="w-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl py-2 pl-9 pr-3 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:outline-none focus:border-indigo-500 text-zinc-900 dark:text-white font-medium uppercase placeholder-gray-400"
-                          />
+                      <>
+                        <form onSubmit={handleApplyCoupon} className="flex gap-2">
+                          <div className="relative flex-1">
+                            <Gift className="absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
+                            <input
+                              type="text"
+                              value={couponCode}
+                              onChange={(e) => setCouponCode(e.target.value)}
+                              placeholder="Promo Coupon (TREND20)"
+                              className="w-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl py-2 pl-9 pr-3 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:outline-none focus:border-indigo-500 text-zinc-900 dark:text-white font-medium uppercase placeholder-gray-400"
+                            />
+                          </div>
+                          <button
+                            type="submit"
+                            className="px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 rounded-xl text-xs font-bold hover:bg-indigo-600 dark:hover:bg-indigo-600 dark:hover:text-white transition-colors cursor-pointer"
+                          >
+                            Apply
+                          </button>
+                        </form>
+                        
+                        {/* Quick coupons container */}
+                        <div className="flex flex-col gap-1.5 p-2 rounded-xl bg-zinc-100/55 dark:bg-zinc-900/40 border border-zinc-200/40 dark:border-zinc-800/40">
+                          <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Available Promo Offers / অফার সমূহ:</p>
+                          <div className="flex flex-wrap gap-1">
+                            {[
+                              { code: 'TREND20', label: '20% Off' },
+                              { code: 'SAVE10', label: '10% Off' },
+                              { code: 'EID15', label: '15% Off' },
+                              { code: 'FREE_SHIP', label: 'Free Delivery' }
+                            ].map((offer) => (
+                              <button
+                                key={offer.code}
+                                type="button"
+                                onClick={() => handleQuickApplyCoupon(offer.code)}
+                                className="px-2 py-1 rounded bg-white dark:bg-zinc-850 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-zinc-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 border border-zinc-200/80 dark:border-zinc-800 text-[10px] font-extrabold transition-all cursor-pointer flex items-center gap-1 shadow-3xs"
+                              >
+                                <Percent className="w-2.5 h-2.5 text-indigo-500" />
+                                <span>{offer.code} ({offer.label})</span>
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                        <button
-                          type="submit"
-                          className="px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 rounded-xl text-xs font-bold hover:bg-indigo-600 dark:hover:bg-indigo-600 dark:hover:text-white transition-colors"
-                        >
-                          Apply
-                        </button>
-                      </form>
+                      </>
                     ) : (
                       <div className="flex items-center justify-between p-2.5 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/50 dark:border-indigo-800/40 text-xs">
                         <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold">
-                          <Percent className="w-4 h-4 shrink-0" />
-                          <span>"TREND20" Applied (-20%)</span>
+                          <Percent className="w-4 h-4 shrink-0 animate-pulse" />
+                          <span>"{couponCode.toUpperCase().trim()}" Applied (-{couponCode.toUpperCase().trim() === 'FREE_SHIP' ? 'Free Delivery' : `${discountPercent}%`})</span>
                         </div>
                         <button
                           onClick={removeCoupon}
-                          className="text-4xs uppercase tracking-wider font-extrabold text-rose-500 hover:text-rose-600"
+                          className="text-4xs uppercase tracking-wider font-extrabold text-rose-500 hover:text-rose-600 cursor-pointer"
                         >
                           Remove
                         </button>
                       </div>
                     )}
-                  </>
+                  </div>
                 )}
 
                 {/* Subtotal table */}
@@ -580,14 +658,14 @@ export const CartDrawer: React.FC = () => {
                   <div className="flex justify-between text-zinc-500">
                     <span>Subtotal</span>
                     <span className="font-semibold text-zinc-850 dark:text-zinc-200">
-                      ${subtotal.toFixed(2)}
+                      {formatPrice(subtotal)}
                     </span>
                   </div>
 
                   {couponApplied && (
                     <div className="flex justify-between text-indigo-600 dark:text-indigo-400">
-                      <span>Promo Discount (20%)</span>
-                      <span className="font-semibold">-${couponDiscount.toFixed(2)}</span>
+                      <span>Promo Discount ({couponCode.toUpperCase().trim() === 'FREE_SHIP' ? 'Free Delivery' : `${discountPercent}%`})</span>
+                      <span className="font-semibold">-{couponCode.toUpperCase().trim() === 'FREE_SHIP' ? 'Free Delivery' : formatPrice(couponDiscount)}</span>
                     </div>
                   )}
 
@@ -597,20 +675,20 @@ export const CartDrawer: React.FC = () => {
                       {shippingFee === 0 ? (
                         <span className="text-emerald-500 font-bold">FREE</span>
                       ) : (
-                        `$${shippingFee.toFixed(2)}`
+                        formatPrice(shippingFee)
                       )}
                     </span>
                   </div>
 
                   {shippingFee > 0 && checkoutStep === 'cart' && (
                     <p className="text-4xs text-zinc-400 leading-tight">
-                      * Add <span className="font-bold text-zinc-500">${(shippingThreshold - subtotal).toFixed(2)}</span> more to unlock <span className="text-emerald-500 font-bold">FREE SHIPPING</span>
+                      * Add <span className="font-bold text-zinc-500">{formatPrice(shippingThreshold - subtotal)}</span> more to unlock <span className="text-emerald-500 font-bold">FREE SHIPPING</span>
                     </p>
                   )}
 
                   <div className="pt-3 border-t border-gray-150 dark:border-zinc-800 flex justify-between text-base font-extrabold text-zinc-900 dark:text-white">
                     <span>Total Price</span>
-                    <span className="text-indigo-600 dark:text-indigo-400">${finalTotal.toFixed(2)}</span>
+                    <span className="text-indigo-600 dark:text-indigo-400">{formatPrice(finalTotal)}</span>
                   </div>
                 </div>
 

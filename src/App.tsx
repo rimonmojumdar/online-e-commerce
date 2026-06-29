@@ -10,6 +10,12 @@ import { WishlistDrawer } from './components/WishlistDrawer';
 import { ComparePanel } from './components/ComparePanel';
 import { RecentlyViewed } from './components/RecentlyViewed';
 import { ToastContainer } from './components/ToastContainer';
+import { AdminDashboard } from './components/AdminDashboard';
+import { OrderTracker } from './components/OrderTracker';
+import { OrderSuccessModal } from './components/OrderSuccessModal';
+import { SliderBanner } from './components/SliderBanner';
+import { AIAssistant } from './components/AIAssistant';
+import { LuckyRewards } from './components/LuckyRewards';
 import { 
   ArrowUpDown, 
   ChevronLeft, 
@@ -21,7 +27,8 @@ import {
   Trash2, 
   ShoppingBag,
   Clock,
-  Heart
+  Heart,
+  Gift
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -46,9 +53,12 @@ const AppStorefront: React.FC = () => {
     resetFilters,
     compareList,
     setShowCompare,
+    showAdmin,
+    setShowAdmin,
   } = useApp();
 
   const [isLoading, setIsLoading] = useState(true);
+  const [isLuckyOpen, setIsLuckyOpen] = useState(false);
 
   // Simulate premium initial loading skeleton screen for 800ms
   useEffect(() => {
@@ -84,39 +94,17 @@ const AppStorefront: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 font-sans transition-colors duration-300">
+      {showAdmin && (
+        <AdminDashboard onClose={() => setShowAdmin(false)} />
+      )}
+      <OrderSuccessModal />
       {/* Header Utilities */}
       <Header />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         
         {/* PREMIUM PROMOTION HERO BANNER */}
-        <div className="relative overflow-hidden rounded-3xl bg-zinc-900 text-white dark:bg-zinc-900/50 dark:border dark:border-zinc-800 p-8 md:p-12 mb-12 shadow-lg">
-          {/* Accent gradient background pattern */}
-          <div className="absolute right-0 top-0 h-96 w-96 rounded-full bg-indigo-500/10 blur-3xl" />
-          <div className="absolute left-1/3 bottom-0 h-64 w-64 rounded-full bg-rose-500/10 blur-2xl" />
-
-          <div className="relative max-w-xl flex flex-col items-start gap-4 z-10">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-bold tracking-widest text-indigo-300 uppercase">
-              <Sparkles className="w-3.5 h-3.5 animate-spin" />
-              WEEKEND SPECIALS / সাপ্তাহিক ধামাকা
-            </span>
-            <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-tight">
-              Curate Your Premium Lifestyle
-            </h1>
-            <p className="text-sm md:text-base text-zinc-350 leading-relaxed font-medium">
-              Explore custom Electronics, high-end Fashion, Home essentials, Cosmetics, and Athletic gear. Use coupon <span className="text-amber-400 font-mono font-black underline bg-white/5 px-1.5 py-0.5 rounded-md">TREND20</span> for 20% off!
-            </p>
-            <button 
-              onClick={() => {
-                const catalog = document.getElementById('catalog-anchor');
-                catalog?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="mt-2 inline-flex items-center gap-2 rounded-xl bg-white text-zinc-950 px-5 py-3 font-bold text-xs uppercase tracking-wider hover:bg-indigo-600 hover:text-white dark:bg-zinc-100 dark:hover:bg-indigo-600 transition-colors"
-            >
-              Start Shopping / কেনাকাটা করুন
-            </button>
-          </div>
-        </div>
+        <SliderBanner />
 
         {/* SPECIAL TABS SECTION: Featured, Trending, New, Flash Sale */}
         <SpecialSections />
@@ -312,6 +300,11 @@ const AppStorefront: React.FC = () => {
 
         {/* RECENTLY VIEWED SHELF PRODUCTS */}
         <RecentlyViewed />
+
+        {/* ORDER TRACKING SYSTEM */}
+        <div id="order-tracker-section">
+          <OrderTracker />
+        </div>
       </main>
 
       {/* FOOTER */}
@@ -336,7 +329,14 @@ const AppStorefront: React.FC = () => {
             <h4 className="text-white font-extrabold text-2xs uppercase tracking-widest text-indigo-400">Customer Support</h4>
             <ul className="space-y-2 font-medium">
               <li><a href="#" className="hover:text-white transition-colors">Help Center / সহায়তা কেন্দ্র</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Track Orders / অর্ডার ট্র্যাকিং</a></li>
+              <li>
+                <button 
+                  onClick={() => document.getElementById('order-tracker-section')?.scrollIntoView({ behavior: 'smooth' })} 
+                  className="hover:text-white transition-colors text-left"
+                >
+                  Track Orders / অর্ডার ট্র্যাকিং
+                </button>
+              </li>
               <li><a href="#" className="hover:text-white transition-colors">Returns & Refunds / রিটার্ন পলিসি</a></li>
               <li><a href="#" className="hover:text-white transition-colors">Shipping Info / শিপিং পলিসি</a></li>
             </ul>
@@ -381,8 +381,35 @@ const AppStorefront: React.FC = () => {
         </button>
       )}
 
+      {/* FLOAT ACTION FLOATING TRIGGER FOR LUCKY SPIN/SCRATCH GAME */}
+      <div className="fixed bottom-6 right-24 z-40">
+        <motion.button
+          onClick={() => setIsLuckyOpen(true)}
+          className="relative group p-4 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white shadow-2xl hover:scale-105 active:scale-95 transition-all border border-amber-400/30 flex items-center justify-center cursor-pointer"
+          animate={{
+            y: [0, -4, 0],
+          }}
+          transition={{
+            duration: 3.5,
+            repeat: Infinity,
+            ease: 'easeInOut',
+            delay: 1.5
+          }}
+          title="Lucky Rewards / পুরস্কার মেলা"
+        >
+          {/* Pulsing ring around the reward wheel trigger */}
+          <span className="absolute -inset-1 rounded-full border border-amber-400/50 animate-ping opacity-30 pointer-events-none" />
+          
+          <Gift className="w-6 h-6 group-hover:animate-bounce" />
+        </motion.button>
+      </div>
+
+      {/* AI SMART SHOPPING ASSISTANT PANEL */}
+      <AIAssistant />
+
       {/* STATIC/SLIDING MODALS & DRAWER PORTALS */}
       <QuickViewModal />
+      <LuckyRewards isOpen={isLuckyOpen} onClose={() => setIsLuckyOpen(false)} />
       <CartDrawer />
       <WishlistDrawer />
       <ComparePanel />

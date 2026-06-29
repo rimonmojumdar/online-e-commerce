@@ -1,7 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { X, Star, ShoppingCart, Heart, ShieldCheck, Truck, RefreshCw } from 'lucide-react';
+import { X, Star, ShoppingCart, Heart, ShieldCheck, Truck, RefreshCw, MessageSquare, Camera, Check, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { safeStorage } from '../utils/safeStorage';
+
+interface ReviewItem {
+  id: string;
+  name: string;
+  rating: number;
+  comment: string;
+  date: string;
+  photo?: string; // base64 encoded local upload image or unsplash mock
+}
 
 export const QuickViewModal: React.FC = () => {
   const {
@@ -10,9 +20,60 @@ export const QuickViewModal: React.FC = () => {
     addToCart,
     toggleWishlist,
     isInWishlist,
+    formatPrice,
+    addToast
   } = useApp();
 
   const [quantity, setQuantity] = useState(1);
+  
+  // Review specific states
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [newReviewName, setNewReviewName] = useState('');
+  const [newReviewRating, setNewReviewRating] = useState(5);
+  const [newReviewComment, setNewReviewComment] = useState('');
+  const [uploadedPhotoBase64, setUploadedPhotoBase64] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Load reviews from localStorage whenever activeQuickView changes
+  useEffect(() => {
+    if (!activeQuickView) return;
+
+    setQuantity(1); // Reset quant
+    setNewReviewName('');
+    setNewReviewComment('');
+    setNewReviewRating(5);
+    setUploadedPhotoBase64(null);
+
+    const storageKey = `hub_reviews_${activeQuickView.id}`;
+    const saved = safeStorage.getItem(storageKey);
+    
+    if (saved) {
+      setReviews(JSON.parse(saved));
+    } else {
+      // High-quality localized fallback seed reviews to ensure the interface isn't empty!
+      const initialSeedReviews: ReviewItem[] = [
+        {
+          id: 'seed-1',
+          name: 'Rimond Majumder',
+          rating: 5,
+          comment: 'প্রোডাক্টটি অসাধারণ এবং ডেলিভারি অত্যন্ত দ্রুত ছিল! সেলারের ব্যবহার খুব ভালো ছিল। রিকমেন্ডেড!',
+          date: 'June 25, 2026',
+          photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&q=80'
+        },
+        {
+          id: 'seed-2',
+          name: 'Sarah Khan',
+          rating: 4,
+          comment: 'Really premium build quality. Matches the specifications perfectly. Highly satisfied with TrendSphere Hub.',
+          date: 'May 14, 2026',
+          photo: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&q=80'
+        }
+      ];
+      setReviews(initialSeedReviews);
+      safeStorage.setItem(storageKey, JSON.stringify(initialSeedReviews));
+    }
+  }, [activeQuickView]);
 
   if (!activeQuickView) return null;
 
@@ -27,6 +88,86 @@ export const QuickViewModal: React.FC = () => {
 
   const incrementQty = () => setQuantity((q) => q + 1);
   const decrementQty = () => setQuantity((q) => (q > 1 ? q - 1 : 1));
+
+  // File scratch / upload triggers
+  const handlePhotoUploadChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files && files[0]) {
+      processFile(files[0]);
+    }
+  };
+
+  const processFile = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      addToast('Please upload a valid image file / ছবি যুক্ত করুন', 'warning');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      if (e.target?.result) {
+        setUploadedPhotoBase64(e.target.result as string);
+        addToast('Photo review attached successfully / ছবি যুক্ত হয়েছে', 'success');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Drag and Drop files handles
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === 'dragenter' || e.type === 'dragover') {
+      setDragActive(true);
+    } else if (e.type === 'dragleave') {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      processFile(e.dataTransfer.files[0]);
+    }
+  };
+
+  // Submit Review form handlers
+  const handleSubmitReview = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newReviewName.trim() || !newReviewComment.trim()) {
+      addToast('Please write your name and review comment', 'warning');
+      return;
+    }
+
+    const newRev: ReviewItem = {
+      id: `rev-${Date.now()}`,
+      name: newReviewName.trim(),
+      rating: newReviewRating,
+      comment: newReviewComment.trim(),
+      date: new Date().toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      }),
+      photo: uploadedPhotoBase64 || undefined
+    };
+
+    const updated = [newRev, ...reviews];
+    setReviews(updated);
+
+    // Save back to local storage
+    const storageKey = `hub_reviews_${product.id}`;
+    safeStorage.setItem(storageKey, JSON.stringify(updated));
+
+    addToast('Review submitted! Thank you for the feedback 🌟', 'success');
+
+    // Reset fields
+    setNewReviewName('');
+    setNewReviewComment('');
+    setNewReviewRating(5);
+    setUploadedPhotoBase64(null);
+  };
 
   return (
     <AnimatePresence>
@@ -116,18 +257,18 @@ export const QuickViewModal: React.FC = () => {
                     {product.rating}
                   </span>
                   <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                    ({product.reviewsCount} customer reviews)
+                    ({reviews.length} customer reviews)
                   </span>
                 </div>
 
                 {/* Pricing Row */}
                 <div className="flex items-baseline gap-3 mb-4 bg-zinc-50 dark:bg-zinc-900/40 p-3.5 rounded-2xl">
                   <span className="text-3xl font-black text-zinc-900 dark:text-white">
-                    ${discountedPrice.toFixed(2)}
+                    {formatPrice(discountedPrice)}
                   </span>
                   {product.discountPercentage > 0 && (
                     <span className="text-base text-gray-400 dark:text-zinc-500 line-through font-medium">
-                      ${product.price.toFixed(2)}
+                      {formatPrice(product.price)}
                     </span>
                   )}
                 </div>
@@ -185,7 +326,7 @@ export const QuickViewModal: React.FC = () => {
                       className="flex-1 w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-600 text-white font-bold py-3 px-6 text-sm uppercase tracking-wider hover:bg-indigo-700 shadow-lg shadow-indigo-150 dark:shadow-none transition-all"
                     >
                       <ShoppingCart className="w-4 h-4" />
-                      Add {quantity} To Cart • ${(discountedPrice * quantity).toFixed(2)}
+                      Add {quantity} To Cart • {formatPrice(discountedPrice * quantity)}
                     </button>
                   ) : (
                     <div className="flex-1 w-full text-center py-3 bg-zinc-100 dark:bg-zinc-800 text-zinc-400 font-bold uppercase rounded-xl border border-gray-200/50 dark:border-zinc-800/50 text-xs tracking-wider">
@@ -226,6 +367,181 @@ export const QuickViewModal: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* REVIEWS & PHOTO RATINGS EXPANDABLE SECTION */}
+          <div className="mt-12 pt-10 border-t border-gray-100 dark:border-zinc-800 space-y-8">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-indigo-500" />
+              <h3 className="text-base font-extrabold text-zinc-900 dark:text-white uppercase tracking-wider">
+                Customer Reviews & Photos ({reviews.length})
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              {/* Write review form (1/3 width) */}
+              <div className="lg:col-span-1 bg-gray-50/50 dark:bg-zinc-950/30 border border-gray-150/60 dark:border-zinc-850 p-5 rounded-2xl space-y-4">
+                <h4 className="text-2xs font-extrabold uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">
+                  Write a Photo Review / মতামত লিখুন
+                </h4>
+
+                <form onSubmit={handleSubmitReview} className="space-y-4">
+                  {/* Name field */}
+                  <div>
+                    <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block mb-1">Your Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={newReviewName}
+                      onChange={(e) => setNewReviewName(e.target.value)}
+                      placeholder="Enter name (e.g., Rimond)..."
+                      className="w-full rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-2 px-3 text-xs font-semibold focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  {/* Rating selection (Stars) */}
+                  <div>
+                    <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block mb-1">Rating</label>
+                    <div className="flex items-center gap-1.5">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setNewReviewRating(i + 1)}
+                          className="text-amber-400 focus:outline-none hover:scale-110 transition-transform"
+                        >
+                          <Star className={`w-5 h-5 ${i < newReviewRating ? 'fill-current' : 'opacity-25'}`} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Comment box */}
+                  <div>
+                    <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block mb-1">Feedback Comment</label>
+                    <textarea
+                      required
+                      rows={3}
+                      value={newReviewComment}
+                      onChange={(e) => setNewReviewComment(e.target.value)}
+                      placeholder="Share your experience about durability, style..."
+                      className="w-full rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-2 px-3 text-xs font-semibold focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  {/* Drag and Drop Product Photo area */}
+                  <div>
+                    <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block mb-1.5">Product Photo (Optional)</label>
+                    
+                    <div
+                      onDragEnter={handleDrag}
+                      onDragOver={handleDrag}
+                      onDragLeave={handleDrag}
+                      onDrop={handleDrop}
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-1.5 ${
+                        dragActive 
+                          ? 'border-indigo-500 bg-indigo-50/20' 
+                          : 'border-gray-200 hover:border-indigo-300 dark:border-zinc-800 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900'
+                      }`}
+                    >
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoUploadChange}
+                        className="hidden"
+                      />
+                      
+                      {uploadedPhotoBase64 ? (
+                        <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-zinc-200">
+                          <img src={uploadedPhotoBase64} className="w-full h-full object-cover" alt="Uploaded review" />
+                          <div className="absolute inset-0 bg-emerald-500/10 flex items-center justify-center text-emerald-500 font-black">
+                            <Check className="w-5 h-5 bg-white rounded-full p-0.5 shadow-sm" />
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <Camera className="w-5 h-5 text-zinc-400" />
+                          <span className="text-[10px] font-bold text-zinc-500">
+                            Drag & drop or Click to upload
+                          </span>
+                          <span className="text-[8px] text-zinc-400 font-semibold block leading-tight">
+                            PNG, JPG under 2MB
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Submit review CTA */}
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-wider transition-all border-b-2 border-indigo-800"
+                  >
+                    Submit Review / মতামত পাঠান
+                  </button>
+                </form>
+              </div>
+
+              {/* Review Feed list (2/3 width) */}
+              <div className="lg:col-span-2 space-y-4 max-h-[420px] overflow-y-auto pr-1.5 scrollbar-thin">
+                {reviews.length === 0 ? (
+                  <div className="text-center py-12 bg-gray-50/50 dark:bg-zinc-950/20 rounded-2xl border border-dashed border-gray-200 dark:border-zinc-800/80">
+                    <MessageSquare className="w-8 h-8 text-zinc-300 mx-auto mb-2 animate-bounce" />
+                    <h5 className="text-xs font-bold text-zinc-700 dark:text-zinc-300">No Photo Reviews Yet</h5>
+                    <p className="text-3xs text-zinc-400 max-w-xs mx-auto mt-1 font-semibold leading-normal">
+                      Be the very first customer to submit a premium review rating with photos!
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {reviews.map((rev) => (
+                      <div
+                        key={rev.id}
+                        className="bg-white dark:bg-zinc-900 border border-gray-150/80 dark:border-zinc-850 p-4 rounded-2xl space-y-2.5 flex justify-between gap-4 items-start"
+                      >
+                        {/* Feed details */}
+                        <div className="space-y-1.5 flex-1">
+                          {/* Name & Stars header */}
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                            <span className="text-xs font-black text-zinc-900 dark:text-white">{rev.name}</span>
+                            <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-bold">{rev.date}</span>
+                            
+                            <div className="flex items-center text-amber-400">
+                              {Array.from({ length: 5 }).map((_, i) => (
+                                <Star
+                                  key={i}
+                                  className={`w-3 h-3 ${i < rev.rating ? 'fill-current' : 'opacity-25'}`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* comment body */}
+                          <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed font-semibold">
+                            {rev.comment}
+                          </p>
+                        </div>
+
+                        {/* Customer Attached Photo */}
+                        {rev.photo && (
+                          <div className="w-16 h-16 md:w-20 md:h-20 rounded-xl overflow-hidden bg-gray-50 dark:bg-zinc-950 border border-zinc-150 dark:border-zinc-800 shrink-0 select-none shadow-sm cursor-zoom-in group relative">
+                            <img
+                              src={rev.photo}
+                              className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-250"
+                              alt="Review attachment"
+                              referrerPolicy="no-referrer"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
         </motion.div>
       </div>
     </AnimatePresence>

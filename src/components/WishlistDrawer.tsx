@@ -11,6 +11,7 @@ export const WishlistDrawer: React.FC = () => {
     toggleWishlist,
     addToCart,
     addToast,
+    formatPrice,
   } = useApp();
 
   if (!showWishlist) return null;
@@ -113,10 +114,10 @@ export const WishlistDrawer: React.FC = () => {
                           {product.name}
                         </h4>
                         <p className="text-xs text-indigo-600 dark:text-indigo-400 font-extrabold mt-0.5">
-                          ${discountedPrice.toFixed(2)}{' '}
+                          {formatPrice(discountedPrice)}{' '}
                           {product.discountPercentage > 0 && (
                             <span className="text-4xs font-normal text-gray-400 line-through">
-                              ${product.price.toFixed(2)}
+                              {formatPrice(product.price)}
                             </span>
                           )}
                         </p>

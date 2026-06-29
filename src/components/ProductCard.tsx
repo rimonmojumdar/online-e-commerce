@@ -17,6 +17,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     isInCompare,
     setActiveQuickView,
     addToRecentlyViewed,
+    formatPrice,
   } = useApp();
 
   const isLiked = isInWishlist(product.id);
@@ -153,11 +154,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <div>
           <div className="flex items-baseline gap-2 mb-3">
             <span className="text-base font-bold text-zinc-900 dark:text-white">
-              ${discountedPrice.toFixed(2)}
+              {formatPrice(discountedPrice)}
             </span>
             {product.discountPercentage > 0 && (
               <span className="text-xs text-gray-400 dark:text-zinc-500 line-through">
-                ${product.price.toFixed(2)}
+                {formatPrice(product.price)}
               </span>
             )}
           </div>

@@ -29,3 +29,22 @@ export interface ToastNotification {
   message: string;
   type: 'success' | 'info' | 'warning' | 'error';
 }
+
+export interface PaymentDetails {
+  senderNumber?: string;
+  trxId?: string;
+  depositorName?: string;
+  bankName?: string;
+  accountNumber?: string;
+}
+
+export interface Order {
+  id: string;
+  items: CartItem[];
+  paymentMethod: 'bkash' | 'nagad' | 'rocket' | 'bank';
+  paymentDetails: PaymentDetails;
+  totalAmount: number;
+  status: 'pending' | 'accepted' | 'rejected';
+  date: string;
+}
+

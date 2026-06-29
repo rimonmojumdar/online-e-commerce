@@ -11,6 +11,7 @@ export const ComparePanel: React.FC = () => {
     removeFromCompare,
     clearCompare,
     addToCart,
+    formatPrice,
   } = useApp();
 
   if (!showCompare) return null;
@@ -146,10 +147,10 @@ export const ComparePanel: React.FC = () => {
                       const discountedPrice = product.price * (1 - product.discountPercentage / 100);
                       return (
                         <td key={product.id} className="py-3.5 px-4 font-black text-indigo-600 dark:text-indigo-400 text-sm">
-                          ${discountedPrice.toFixed(2)}
+                          {formatPrice(discountedPrice)}
                           {product.discountPercentage > 0 && (
                             <span className="text-4xs text-gray-400 line-through block font-medium">
-                              Regular: ${product.price.toFixed(2)}
+                              Regular: {formatPrice(product.price)}
                             </span>
                           )}
                         </td>

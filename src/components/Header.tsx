@@ -9,7 +9,8 @@ import {
   Search, 
   ShoppingBag as LogoIcon,
   Menu,
-  X
+  X,
+  Lock
 } from 'lucide-react';
 
 export const Header: React.FC = () => {
@@ -19,6 +20,8 @@ export const Header: React.FC = () => {
     compareList,
     darkMode,
     setDarkMode,
+    currency,
+    setCurrency,
     searchQuery,
     setSearchQuery,
     selectedCategory,
@@ -26,6 +29,7 @@ export const Header: React.FC = () => {
     setShowCart,
     setShowWishlist,
     setShowCompare,
+    setShowAdmin,
   } = useApp();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -86,6 +90,28 @@ export const Header: React.FC = () => {
               aria-label="Toggle theme"
             >
               {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            </button>
+
+            {/* Currency Switcher */}
+            <button
+              onClick={() => setCurrency(currency === 'USD' ? 'BDT' : 'USD')}
+              className="px-2 py-1 h-8 rounded-lg border border-gray-250 dark:border-zinc-800 bg-gray-50/70 dark:bg-zinc-950/60 hover:bg-gray-100/80 dark:hover:bg-zinc-900 transition-all font-mono text-3xs font-extrabold text-zinc-650 dark:text-zinc-300 flex items-center gap-1"
+              title="Change Display Currency / মুদ্রা পরিবর্তন করুন"
+            >
+              <span className={currency === 'BDT' ? 'text-indigo-600 dark:text-indigo-400 font-black' : 'opacity-60'}>৳ BDT</span>
+              <span className="text-zinc-350 dark:text-zinc-700">|</span>
+              <span className={currency === 'USD' ? 'text-indigo-600 dark:text-indigo-400 font-black' : 'opacity-60'}>$ USD</span>
+            </button>
+
+            {/* Admin Dashboard Control */}
+            <button
+              onClick={() => setShowAdmin(true)}
+              className="p-2 rounded-lg text-amber-600 hover:text-amber-700 hover:bg-amber-50/50 dark:text-amber-400 dark:hover:text-amber-300 dark:hover:bg-amber-950/20 transition-all flex items-center gap-1.5"
+              aria-label="Admin control hub"
+              title="Admin Control Hub"
+            >
+              <Lock className="w-4 h-4 text-amber-500" />
+              <span className="hidden lg:inline text-2xs font-extrabold uppercase tracking-wider">Admin</span>
             </button>
 
             {/* Compare Button */}
@@ -205,6 +231,19 @@ export const Header: React.FC = () => {
                   </button>
                 );
               })}
+            </div>
+
+            <div className="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-800">
+              <button
+                onClick={() => {
+                  setShowAdmin(true);
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full py-3 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
+              >
+                <Lock className="w-4 h-4 text-amber-500" />
+                Admin Dashboard Control
+              </button>
             </div>
           </div>
         )}
