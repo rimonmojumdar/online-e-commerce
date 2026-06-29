@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { X, Trash2, ShoppingBag, ArrowRight, Gift, Percent, ArrowLeft, Smartphone, Landmark, ShieldCheck, CheckCircle } from 'lucide-react';
+import { X, Trash2, ShoppingBag, ArrowRight, Gift, Percent, ArrowLeft, Smartphone, Landmark, ShieldCheck, CheckCircle, MapPin, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export const CartDrawer: React.FC = () => {
@@ -16,11 +16,27 @@ export const CartDrawer: React.FC = () => {
     setCheckoutStep,
     placeOrder,
     formatPrice,
+    language,
+    t
   } = useApp();
 
   const [couponCode, setCouponCode] = useState('');
   const [discountPercent, setDiscountPercent] = useState(0);
   const [couponApplied, setCouponApplied] = useState(false);
+
+  // Click & Collect / Store Pickup
+  const [deliveryOption, setDeliveryOption] = useState<'delivery' | 'pickup'>('delivery');
+  const [selectedPickupStore, setSelectedPickupStore] = useState<string>('gulshan');
+
+  // Interactive Scratch Card promo
+  const [scratchState, setScratchState] = useState<'unscratched' | 'scratching' | 'scratched'>('unscratched');
+  const [scratchedRewardCode, setScratchedRewardCode] = useState<string>('SCRATCH25');
+
+  const PICKUP_STORES = [
+    { id: 'gulshan', name: 'Gulshan Premium Lounge', nameBn: 'গুলশান প্রিমিয়াম লাউঞ্জ', address: 'House 12, Road 45, Gulshan-2, Dhaka', hours: '10:00 AM - 09:30 PM' },
+    { id: 'dhanmondi', name: 'Dhanmondi Luxury Hub', nameBn: 'ধানমন্ডি লাক্সারি হাব', address: 'Navana Tower, Satmasjid Road, Dhaka', hours: '10:30 AM - 09:30 PM' },
+    { id: 'ctg_gec', name: 'Chittagong Elite Plaza', nameBn: 'চট্টগ্রাম এলিট প্লাজা', address: 'GEC Circle, Central Avenue, Chittagong', hours: '10:00 AM - 09:00 PM' }
+  ];
 
   // Payment State Variables
   const [paymentMethod, setPaymentMethod] = useState<'bkash' | 'nagad' | 'rocket' | 'bank'>('bkash');
@@ -104,9 +120,49 @@ export const CartDrawer: React.FC = () => {
 
   const shippingThreshold = 150;
   const isFreeShipCoupon = couponApplied && couponCode.toUpperCase().trim() === 'FREE_SHIP';
-  const shippingFee = isFreeShipCoupon || subtotal > shippingThreshold || subtotal === 0 ? 0 : 15.0;
+  const shippingFee = deliveryOption === 'pickup' || isFreeShipCoupon || subtotal > shippingThreshold || subtotal === 0 ? 0 : 15.0;
   const couponDiscount = subtotal * (discountPercent / 100);
   const finalTotal = subtotal - couponDiscount + shippingFee;
+
+  const handleWhatsAppCheckout = () => {
+    const phone = '8801789456123';
+    let message = `*TrendSphere Hub Order Request*\n`;
+    message += `============================\n\n`;
+    message += `Dear TrendSphere, I would like to place an order:\n\n`;
+
+    cart.forEach((item, idx) => {
+      const price = item.product.price * (1 - item.product.discountPercentage / 100);
+      const convertedPrice = formatPrice(price);
+      message += `*${idx + 1}. ${item.product.name}*\n`;
+      message += `   • Brand: ${item.product.brand}\n`;
+      message += `   • Qty: ${item.quantity}\n`;
+      message += `   • Price: ${convertedPrice}\n\n`;
+    });
+
+    message += `============================\n`;
+    message += `*Subtotal:* ${formatPrice(subtotal)}\n`;
+    if (couponApplied) {
+      message += `*Promo Coupon:* ${couponCode.toUpperCase()} (-${discountPercent}%)\n`;
+    }
+    if (deliveryOption === 'pickup') {
+      const activeStore = PICKUP_STORES.find(s => s.id === selectedPickupStore);
+      message += `*Delivery:* Pick up from Store (${activeStore?.name || selectedPickupStore})\n`;
+    } else {
+      message += `*Delivery:* Home Delivery\n`;
+    }
+    message += `*Shipping Fee:* ${shippingFee === 0 ? 'FREE' : formatPrice(shippingFee)}\n`;
+    message += `*Total Price:* ${formatPrice(finalTotal)} (Approx. ৳${Math.round(finalTotal * 120).toLocaleString()} BDT)\n\n`;
+
+    message += `*My Details:*\n`;
+    message += `• Name: [Please type your name]\n`;
+    message += `• Phone: [Please type your phone]\n`;
+    message += `• Address: [Please type address if home delivery]\n\n`;
+    message += `Thank you! Sent from TrendSphere Premium Hub.`;
+
+    const encoded = encodeURIComponent(message);
+    window.open(`https://api.whatsapp.com/send?phone=${phone}&text=${encoded}`, '_blank');
+    addToast('WhatsApp Order Drafted! Opening chat window...', 'info');
+  };
 
   const handleCheckout = () => {
     setCheckoutStep('payment');

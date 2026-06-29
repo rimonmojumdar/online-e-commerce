@@ -2,8 +2,14 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Product, CartItem, ToastNotification, Order, PaymentDetails } from '../types';
 import { INITIAL_PRODUCTS } from '../data';
 import { safeStorage } from '../utils/safeStorage';
+import { translateText } from '../utils/translate';
 
 interface AppContextType {
+  // Language & Translation
+  language: 'EN' | 'BN';
+  setLanguage: (lang: 'EN' | 'BN') => void;
+  t: (text: string) => string;
+
   // Products & Active List
   products: Product[];
   filteredProducts: Product[];
@@ -168,6 +174,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrencyState(val);
     safeStorage.setItem('hub_currency', val);
     addToast(`Currency switched to ${val === 'BDT' ? '৳ BDT (টাকা)' : '$ USD (Dollar)'}`, 'success');
+  };
+
+  const [language, setLanguageState] = useState<'EN' | 'BN'>(() => {
+    const saved = safeStorage.getItem('hub_language');
+    return (saved === 'BN' || saved === 'EN') ? saved : 'EN';
+  });
+
+  const setLanguage = (val: 'EN' | 'BN') => {
+    setLanguageState(val);
+    safeStorage.setItem('hub_language', val);
+    addToast(val === 'BN' ? 'ভাষা বাংলায় পরিবর্তন করা হয়েছে!' : 'Language switched to English!', 'success');
+  };
+
+  const t = (text: string): string => {
+    return translateText(text, language);
   };
 
   // UI state
@@ -461,6 +482,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider
       value={{
+        language,
+        setLanguage,
+        t,
         products,
         filteredProducts,
         cart,

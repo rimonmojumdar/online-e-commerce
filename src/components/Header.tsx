@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { VoiceSearch } from './VoiceSearch';
 import { 
   ShoppingBag, 
   Heart, 
@@ -15,6 +16,9 @@ import {
 
 export const Header: React.FC = () => {
   const {
+    language,
+    setLanguage,
+    t,
     cart,
     wishlist,
     compareList,
@@ -68,17 +72,20 @@ export const Header: React.FC = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search premium products or brands..."
-              className="w-full rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 py-2 pl-9 pr-4 text-sm text-zinc-900 dark:text-white placeholder-gray-400 focus:border-indigo-500 focus:bg-white dark:focus:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
+              placeholder={t('Search premium products or brands...')}
+              className="w-full rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 py-2 pl-9 pr-20 text-sm text-zinc-900 dark:text-white placeholder-gray-400 focus:border-indigo-500 focus:bg-white dark:focus:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
             />
-            {searchQuery && (
-              <button 
-                onClick={() => setSearchQuery('')}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+            <div className="absolute inset-y-0 right-0 flex items-center pr-2 gap-1.5">
+              {searchQuery && (
+                <button 
+                  onClick={() => setSearchQuery('')}
+                  className="text-gray-400 hover:text-gray-600 p-1"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+              <VoiceSearch />
+            </div>
           </div>
 
           {/* QUICK CONTROLS & UTILITIES */}
@@ -90,6 +97,22 @@ export const Header: React.FC = () => {
               aria-label="Toggle theme"
             >
               {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            </button>
+
+            {/* Language Switcher */}
+            <button
+              onClick={() => {
+                const nextLang = language === 'EN' ? 'BN' : 'EN';
+                setLanguage(nextLang);
+                document.documentElement.lang = nextLang.toLowerCase();
+              }}
+              className="px-2 py-1 h-8 rounded-lg border border-gray-250 dark:border-zinc-800 bg-gray-50/70 dark:bg-zinc-950/60 hover:bg-gray-100/80 dark:hover:bg-zinc-900 transition-all font-sans text-3xs font-extrabold text-zinc-650 dark:text-zinc-300 flex items-center gap-1 shadow-sm shrink-0"
+              title="Change Language / ভাষা পরিবর্তন করুন"
+              id="lang-toggle-btn"
+            >
+              <span className={language === 'BN' ? 'text-indigo-600 dark:text-indigo-400 font-black' : 'opacity-60'}>বাং</span>
+              <span className="text-zinc-350 dark:text-zinc-700">|</span>
+              <span className={language === 'EN' ? 'text-indigo-600 dark:text-indigo-400 font-black' : 'opacity-60'}>EN</span>
             </button>
 
             {/* Currency Switcher */}
@@ -108,10 +131,10 @@ export const Header: React.FC = () => {
               onClick={() => setShowAdmin(true)}
               className="p-2 rounded-lg text-amber-600 hover:text-amber-700 hover:bg-amber-50/50 dark:text-amber-400 dark:hover:text-amber-300 dark:hover:bg-amber-950/20 transition-all flex items-center gap-1.5"
               aria-label="Admin control hub"
-              title="Admin Control Hub"
+              title={t('Admin Control Hub')}
             >
               <Lock className="w-4 h-4 text-amber-500" />
-              <span className="hidden lg:inline text-2xs font-extrabold uppercase tracking-wider">Admin</span>
+              <span className="hidden lg:inline text-2xs font-extrabold uppercase tracking-wider">{t('Admin')}</span>
             </button>
 
             {/* Compare Button */}
@@ -154,7 +177,7 @@ export const Header: React.FC = () => {
                   {cartCount}
                 </span>
               )}
-              <span className="hidden lg:inline text-sm font-medium">Cart</span>
+              <span className="hidden lg:inline text-sm font-medium">{t('Cart')}</span>
             </button>
 
             {/* Mobile Menu Button */}
@@ -177,17 +200,20 @@ export const Header: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search premium products or brands..."
-            className="w-full rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 py-2 pl-9 pr-4 text-sm text-zinc-900 dark:text-white placeholder-gray-400 focus:border-indigo-500 focus:bg-white dark:focus:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
+            placeholder={t('Search premium products or brands...')}
+            className="w-full rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 py-2 pl-9 pr-20 text-sm text-zinc-900 dark:text-white placeholder-gray-400 focus:border-indigo-500 focus:bg-white dark:focus:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
           />
-          {searchQuery && (
-            <button 
-              onClick={() => setSearchQuery('')}
-              className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+          <div className="absolute inset-y-0 right-0 flex items-center pr-2 gap-1.5">
+            {searchQuery && (
+              <button 
+                onClick={() => setSearchQuery('')}
+                className="text-gray-400 hover:text-gray-600 p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+            <VoiceSearch />
+          </div>
         </div>
 
         {/* DESKTOP CATEGORY TAB MENU */}
@@ -204,7 +230,7 @@ export const Header: React.FC = () => {
                     : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-white'
                 }`}
               >
-                {category}
+                {t(category)}
               </button>
             );
           })}
@@ -213,7 +239,7 @@ export const Header: React.FC = () => {
         {/* MOBILE MENU (CATEGORIES OVERLAY) */}
         {mobileMenuOpen && (
           <div className="md:hidden py-4 border-t border-gray-100 dark:border-zinc-800 animate-fadeIn">
-            <p className="px-2 text-2xs font-bold text-zinc-400 uppercase tracking-wider mb-2">Browse Categories</p>
+            <p className="px-2 text-2xs font-bold text-zinc-400 uppercase tracking-wider mb-2">{t('Browse Categories')}</p>
             <div className="grid grid-cols-2 gap-2">
               {categories.map((category) => {
                 const isActive = selectedCategory === category;
@@ -227,7 +253,7 @@ export const Header: React.FC = () => {
                         : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                     }`}
                   >
-                    {category}
+                    {t(category)}
                   </button>
                 );
               })}
@@ -242,7 +268,7 @@ export const Header: React.FC = () => {
                 className="w-full py-3 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
               >
                 <Lock className="w-4 h-4 text-amber-500" />
-                Admin Dashboard Control
+                {t('Admin Control Hub')}
               </button>
             </div>
           </div>

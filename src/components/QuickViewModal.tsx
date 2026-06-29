@@ -21,10 +21,21 @@ export const QuickViewModal: React.FC = () => {
     toggleWishlist,
     isInWishlist,
     formatPrice,
-    addToast
+    addToast,
+    t
   } = useApp();
 
   const [quantity, setQuantity] = useState(1);
+
+  // Sizing & custom style states
+  const [selectedSize, setSelectedSize] = useState<string>('L');
+  const [showSizeGuide, setShowSizeGuide] = useState(false);
+  const [heightCm, setHeightCm] = useState<string>('');
+  const [weightKg, setWeightKg] = useState<string>('');
+  const [recommendedSize, setRecommendedSize] = useState<string | null>(null);
+
+  const [customColor, setCustomColor] = useState<string>('Default');
+  const [customText, setCustomText] = useState<string>('');
   
   // Review specific states
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
@@ -44,6 +55,15 @@ export const QuickViewModal: React.FC = () => {
     setNewReviewComment('');
     setNewReviewRating(5);
     setUploadedPhotoBase64(null);
+
+    // Reset customizer and size guide
+    setSelectedSize('L');
+    setShowSizeGuide(false);
+    setHeightCm('');
+    setWeightKg('');
+    setRecommendedSize(null);
+    setCustomColor('Default');
+    setCustomText('');
 
     const storageKey = `hub_reviews_${activeQuickView.id}`;
     const saved = safeStorage.getItem(storageKey);
@@ -82,7 +102,20 @@ export const QuickViewModal: React.FC = () => {
   const discountedPrice = product.price * (1 - product.discountPercentage / 100);
 
   const handleAddToCart = () => {
-    addToCart(product, quantity);
+    // Append customization details to product name or specs so they are visible in cart!
+    const customizedProduct = {
+      ...product,
+      name: customColor !== 'Default' || customText 
+        ? `${product.name} (${t(customColor)}${customText ? ` - "${customText}"` : ''}) [${selectedSize}]`
+        : `${product.name} [${selectedSize}]`,
+      specs: {
+        ...product.specs,
+        'Selected Size': selectedSize,
+        'Color Theme': t(customColor),
+        'Laser Engraving': customText || t('None')
+      }
+    };
+    addToCart(customizedProduct, quantity);
     setActiveQuickView(null);
   };
 
@@ -289,6 +322,191 @@ export const QuickViewModal: React.FC = () => {
                       </div>
                     ))}
                   </div>
+                </div>
+
+                {/* DYNAMIC PRODUCT CUSTOMIZER (COLOR & ENGRAVING) */}
+                <div className="mb-6 border-t border-b border-gray-100 dark:border-zinc-850 py-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider">{t('Style Customizer')}</p>
+                    {customColor !== 'Default' && (
+                      <span className="text-3xs bg-indigo-500/10 text-indigo-500 px-2.5 py-1 rounded-full font-bold">
+                        {t('Customized')}: {t(customColor)}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Colors */}
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-medium text-zinc-500">{t('Color Theme')}:</span>
+                    <div className="flex items-center gap-2">
+                      {[
+                        { name: 'Default', hex: '#6366f1', label: 'Default Theme' },
+                        { name: 'Carbon Black', hex: '#18181b', label: 'Carbon Black' },
+                        { name: 'Steel Navy', hex: '#1e3a8a', label: 'Steel Navy' },
+                        { name: 'Emerald Spruce', hex: '#064e3b', label: 'Emerald Spruce' },
+                        { name: 'Crimson Blush', hex: '#991b1b', label: 'Crimson Blush' }
+                      ].map((c) => (
+                        <button
+                          key={c.name}
+                          onClick={() => {
+                            setCustomColor(c.name);
+                            addToast(`${t('Color set to')} ${t(c.name)}`, 'info');
+                          }}
+                          className={`w-6 h-6 rounded-full border-2 transition-all relative ${
+                            customColor === c.name 
+                              ? 'border-indigo-600 scale-110 shadow-sm' 
+                              : 'border-transparent hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: c.hex }}
+                          title={t(c.label)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Custom Engraving Input */}
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between items-center">
+                      <label className="text-xs font-medium text-zinc-500">{t('Custom Laser Engraving / Text')}:</label>
+                      <span className="text-4xs text-zinc-400">{customText.length}/15 {t('chars')}</span>
+                    </div>
+                    <input
+                      type="text"
+                      maxLength={15}
+                      value={customText}
+                      onChange={(e) => setCustomText(e.target.value)}
+                      placeholder={t('Enter text (e.g., your name)...')}
+                      className="w-full text-xs rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 px-4 py-2.5 text-zinc-900 dark:text-white placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    />
+                    
+                    {customText && (
+                      <div className="mt-2 bg-gradient-to-r from-indigo-50/50 to-purple-50/50 dark:from-zinc-900 dark:to-zinc-950 p-3 rounded-xl border border-indigo-100/30 dark:border-zinc-800 flex items-center justify-between">
+                        <span className="text-3xs font-bold text-indigo-500 uppercase tracking-widest">{t('Live Preview')}:</span>
+                        <span className="font-mono text-sm tracking-wider font-extrabold text-zinc-800 dark:text-white border-b border-dashed border-indigo-500 animate-pulse">
+                          {customText}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* SIZING INTERACTIVE RECOMENDER */}
+                <div className="mb-6 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider">{t('Select Perfect Size')}</p>
+                    <button
+                      onClick={() => setShowSizeGuide(!showSizeGuide)}
+                      className="text-2xs font-extrabold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 underline underline-offset-2 flex items-center gap-1 transition-all"
+                    >
+                      📐 {t('Interactive Size Guide')}
+                    </button>
+                  </div>
+
+                  {/* Size buttons */}
+                  <div className="flex gap-2">
+                    {['M', 'L', 'XL', 'XXL'].map((sz) => {
+                      const isRecommended = recommendedSize === sz;
+                      const isSelected = selectedSize === sz;
+                      return (
+                        <button
+                          key={sz}
+                          onClick={() => setSelectedSize(sz)}
+                          className={`w-12 h-10 rounded-xl font-bold font-mono text-xs flex flex-col items-center justify-center transition-all border ${
+                            isSelected
+                              ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 border-zinc-950 dark:border-white shadow-md'
+                              : isRecommended
+                              ? 'bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 border-indigo-350 dark:border-indigo-800'
+                              : 'bg-white hover:bg-gray-50 dark:bg-zinc-950 dark:hover:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-gray-200 dark:border-zinc-800'
+                          }`}
+                        >
+                          <span>{sz}</span>
+                          {isRecommended && (
+                            <span className="text-[7px] leading-none font-sans font-black uppercase tracking-tight text-indigo-500 animate-bounce">
+                              {t('Fit')}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Dynamic Size Calculator Guide Expandable */}
+                  {showSizeGuide && (
+                    <div
+                      className="bg-gray-50/50 dark:bg-zinc-950/50 p-4 rounded-xl border border-gray-200 dark:border-zinc-850 space-y-3"
+                    >
+                      <h4 className="text-xs font-bold text-zinc-800 dark:text-white flex items-center gap-1">
+                        <span>💡</span> {t('Smart Fit Recommender')}
+                      </h4>
+                      <p className="text-3xs text-zinc-500 leading-relaxed">
+                        {t('Enter your measurements below to calculate the most accurate, tailor-fit size recommendation based on your build.')}
+                      </p>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t('Height (cm)')}</label>
+                          <input
+                            type="number"
+                            placeholder="e.g. 175"
+                            value={heightCm}
+                            onChange={(e) => setHeightCm(e.target.value)}
+                            className="w-full text-xs rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-zinc-900 dark:text-white"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t('Weight (kg)')}</label>
+                          <input
+                            type="number"
+                            placeholder="e.g. 70"
+                            value={weightKg}
+                            onChange={(e) => setWeightKg(e.target.value)}
+                            className="w-full text-xs rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-zinc-900 dark:text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            const h = parseFloat(heightCm);
+                            const w = parseFloat(weightKg);
+                            if (!h || !w || h <= 0 || w <= 0) {
+                              addToast('Please enter valid height and weight / সঠিক মান লিখুন', 'warning');
+                              return;
+                            }
+                            let size = 'L';
+                            if (w < 55) {
+                              size = 'M';
+                            } else if (w >= 55 && w < 72) {
+                              size = 'L';
+                            } else if (w >= 72 && w < 88) {
+                              size = 'XL';
+                            } else {
+                              size = 'XXL';
+                            }
+                            setRecommendedSize(size);
+                            addToast(`${t('Recommended Size')}: ${size}`, 'success');
+                          }}
+                          className="flex-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 py-2 font-bold text-3xs text-white uppercase tracking-wider transition-all"
+                        >
+                          {t('Get Fit Recommendation')}
+                        </button>
+                        {recommendedSize && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedSize(recommendedSize);
+                              addToast(`${t('Applied size')} ${recommendedSize}`, 'success');
+                            }}
+                            className="px-3 rounded-lg bg-zinc-950 hover:bg-zinc-900 dark:bg-white dark:hover:bg-zinc-100 text-white dark:text-zinc-950 font-bold text-3xs uppercase tracking-wider transition-all"
+                          >
+                            {t('Apply')} {recommendedSize}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
